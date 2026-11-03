@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.20 - 2026-11-03
+
+- Final release of the myHager authentication fix from 0.2.20b6. The integration
+  version and GitHub release are now stable, available without enabling beta
+  versions in HACS. Runtime code is unchanged from the tested 0.2.20b6 release.
+- Includes the existing telemetry, diagnostics and independent artwork from
+  the 0.2.20 prereleases. The optional current-control feature retains its
+  experimental label and existing safeguards; this release adds no hardware
+  qualification claims.
+- Update Hager Local in HACS and restart Home Assistant. If prompted, reconnect
+  with the existing myHager password.
+
 ## 0.2.20b6 - 2026-11-03 (prerelease)
 
 ### Fixed

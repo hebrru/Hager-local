@@ -227,11 +227,10 @@ class MetadataTests(unittest.TestCase):
             data = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(data["entity"]["number"]["charge_current_limit"]["name"])
 
-    def test_manifest_is_cloud_and_prerelease(self):
+    def test_manifest_is_cloud_and_stable_release(self):
         data = json.loads((ROOT / "custom_components/hager_local/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(data["iot_class"], "cloud_polling")
-        # A branding-only beta may increment its suffix without becoming stable.
-        self.assertRegex(data["version"], r"^0[.]2[.]20b[1-9][0-9]*$")
+        self.assertEqual(data["version"], "0.2.20")
 
 
 if __name__ == "__main__":
