@@ -1,10 +1,10 @@
 # Hager Local
 
-<p align="left"><img src="custom_components/hager_local/brand/icon@2x.png" alt="Icône indépendante Hager Local" width="96" height="96"></p>
+<p align="left"><img src="https://raw.githubusercontent.com/hebrru/Hager-local/0.2.21/custom_components/hager_local/brand/icon@2x.png" alt="Icône indépendante Hager Local" width="96" height="96"></p>
 
 > **Projet communautaire indépendant, non affilié au fabricant.** Cette icône est une création originale pour cette intégration, pas un logo officiel. Les noms des fabricants désignent uniquement les appareils compatibles.
 
-[Sources et variantes du logo](custom_components/hager_local/brand/) · [Publication 0.2.20b5](https://github.com/hebrru/Hager-local/releases/tag/0.2.20b5)
+[Sources et variantes du logo](https://github.com/hebrru/Hager-local/tree/0.2.21/custom_components/hager_local/brand/) · [Publication finale 0.2.21](https://github.com/hebrru/Hager-local/releases/tag/0.2.21)
 
 [![Open your Home Assistant instance and open this repository inside HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?category=Integration&owner=hebrru&repository=Hager-local)
 
@@ -16,7 +16,15 @@ This project is focused on `witty solar` control and monitoring from Home Assist
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Offrez-moi un café" width="217" height="60">
 </a>
 
-## 0.2.20b2 - public telemetry beta
+[Offrez-moi un café](https://www.buymeacoffee.com/herbru01d)
+
+## 0.2.21 - final release
+
+Fixes the support button and documentation displayed inside HACS. Both support
+buttons and GitHub's Sponsor link point to **herbru01d**. The existing myHager
+authentication fix from 0.2.20 is included; integration behaviour is unchanged.
+
+## Telemetry included since 0.2.20
 
 Adds **22 read-only entities** from data already fetched by the integration:
 per-phase power/energy, installer current limits, configured solar ratio and
@@ -33,28 +41,29 @@ weekly planner, solar/minimum/fallback-current setters, access/phase setters,
 session history, WebSocket updates and direct Modbus control are **not included**.
 The received profile may contain cached values and is not a live acknowledgement.
 
-This is a community integration, not an official Hager product. The stable
-release remains `0.2.19`; hardware validation of the beta current command is
-still pending. Back up before installing and restart Home Assistant afterwards.
+This is a community integration, not an official Hager product. The current
+final release is `0.2.21`; hardware validation of the optional experimental
+current command is still pending. Back up before installing and restart
+Home Assistant afterwards.
 
-[What is included, known limitations and sharing instructions](docs/TELEMETRY_BETA.md).
+[What is included, known limitations and sharing instructions](https://github.com/hebrru/Hager-local/blob/0.2.21/docs/TELEMETRY_BETA.md).
 
 ## Current control inherited from 0.2.20b1
 
-This prerelease adds **Charge current limit** (**Limite de courant de charge**),
+The optional experimental **Charge current limit** (**Limite de courant de charge**) operates
 with 1 A steps inside the live installer limits and the supported 6-32 A range.
 It uses the **Hager Flow cloud**, not direct Modbus. It never changes installer
 protection limits, starts charging or enables Boost implicitly.
 
 Commands require fresh online data and a matching non-pending cloud readback.
 Hardware behaviour is **not yet validated**; this is not an unattended solar or
-battery-protection controller. The stable release remains `0.2.19`.
+battery-protection controller.
 
 A bounded, read-only Modbus diagnostic tool and offline tests are also included.
 Direct Modbus current writes remain disabled: no valid register response has
 yet been obtained from the investigated Witty Solar setup.
 
-See [current-control safeguards, Modbus findings and validation instructions](docs/CURRENT_CONTROL_AND_MODBUS.md).
+See [current-control safeguards, Modbus findings and validation instructions](https://github.com/hebrru/Hager-local/blob/0.2.21/docs/CURRENT_CONTROL_AND_MODBUS.md).
 
 ## What It Exposes
 
@@ -96,3 +105,5 @@ If this project helps you, you can support it here:
 <a href="https://www.buymeacoffee.com/herbru01d" target="_blank" rel="noopener noreferrer">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Offrez-moi un café" width="217" height="60">
 </a>
+
+[Offrez-moi un café](https://www.buymeacoffee.com/herbru01d)

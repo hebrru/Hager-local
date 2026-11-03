@@ -230,7 +230,7 @@ class MetadataTests(unittest.TestCase):
     def test_manifest_is_cloud_and_stable_release(self):
         data = json.loads((ROOT / "custom_components/hager_local/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(data["iot_class"], "cloud_polling")
-        self.assertEqual(data["version"], "0.2.20")
+        self.assertEqual(data["version"], "0.2.21")
 
 
 if __name__ == "__main__":

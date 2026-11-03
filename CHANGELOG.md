@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.21 - 2026-11-03
+
+- Include the corrected Buy Me a Coffee destination (`herbru01d`) in the final
+  release read by HACS, not only on the repository's default branch.
+- Use valid HTML buttons with explicit dimensions and a visible text link;
+  update the README's final-release information and use absolute image and
+  documentation URLs for HACS rendering.
+- Integration runtime code is unchanged from 0.2.20, including the qualified
+  myHager authentication fix and all existing current-control safeguards.
+
 ## 0.2.20 - 2026-11-03
 
 - Final release of the myHager authentication fix from 0.2.20b6. The integration
