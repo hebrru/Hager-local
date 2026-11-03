@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.20b6 - 2026-11-03 (prerelease)
+
+### Fixed
+
+- Restore myHager sign-in and reauthentication after Hager Energy changed its
+  SAML handoff to a JavaScript-rendered `kcContext.samlPost` page. Valid account
+  credentials previously ended with an unexpected-response error at
+  `auth.hagerenergy.com/realms/customer/broker/after-post-broker-login`.
+- Read the handoff's string fields without running JavaScript, including trailing
+  commas and escaped values. Only the existing HTTPS Hager assertion endpoint
+  is accepted; the classic HTML form flow remains supported.
+- Add offline authentication regressions covering both complete login flows,
+  malformed data, optional RelayState and rejection of untrusted destinations.
+
+### Updating
+
+- Update Hager Local in HACS (enable beta versions for this prerelease), then
+  restart Home Assistant. Reauthenticate with the existing myHager password if
+  the repair prompt remains. No password reset is required by this fix.
+- This remains a beta, preserving the qualification status of 0.2.20's existing
+  current-control features. Charger settings and controls are unchanged.
+
 ## 0.2.20b2 - 2026-09-12 (prerelease)
 
 ### Added

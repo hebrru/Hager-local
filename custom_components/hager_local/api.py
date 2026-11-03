@@ -293,6 +293,65 @@ def _extract_html_redirect_url(html: str) -> str | None:
     return None
 
 
+def _extract_keycloak_saml_form(html: str) -> tuple[str, dict[str, str]] | None:
+    """Read Hager's JavaScript-rendered SAML form without executing JavaScript."""
+    for script in re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.I | re.S):
+        if not re.search(r"\b(?:const|let|var)\s+kcContext\s*=", script):
+            continue
+        if not re.search(r'"pageId"\s*:\s*"saml-post-form(?:\.ftl)?"', script):
+            continue
+        start = re.search(r'"samlPost"\s*:\s*\{', script)
+        if start is None:
+            raise HagerAuthenticationError("Missing Hager SAML handoff data")
+
+        # kcContext is a JavaScript object, not JSON: its fields may end with
+        # a trailing comma. Decode only individual JSON string literals. Never
+        # evaluate the page or unescape HTML inside JavaScript string values.
+        fields: dict[str, str] = {}
+        position = start.end()
+        decoder = json.JSONDecoder()
+        try:
+            while True:
+                while position < len(script) and script[position].isspace():
+                    position += 1
+                if script[position:position + 1] == "}":
+                    break
+                key, position = decoder.raw_decode(script, position)
+                while position < len(script) and script[position].isspace():
+                    position += 1
+                if script[position:position + 1] != ":":
+                    raise ValueError
+                position += 1
+                while position < len(script) and script[position].isspace():
+                    position += 1
+                value, position = decoder.raw_decode(script, position)
+                if (
+                    not isinstance(key, str)
+                    or key not in {"url", "SAMLResponse", "RelayState"}
+                    or key in fields
+                    or not isinstance(value, str)
+                ):
+                    raise ValueError
+                fields[key] = value
+                while position < len(script) and script[position].isspace():
+                    position += 1
+                if script[position:position + 1] == "}":
+                    break
+                if script[position:position + 1] != ",":
+                    raise ValueError
+                position += 1
+        except (ValueError, RecursionError):
+            # The input contains a session assertion: never include it in an
+            # exception message or chained JSON decoding exception.
+            raise HagerAuthenticationError("Unable to read the Hager SAML handoff") from None
+
+        expected_url = f"{E3DC_AUTH_BASE_URL}/auth-saml/service-providers/hager/assert"
+        if fields.get("url") != expected_url or not fields.get("SAMLResponse"):
+            raise HagerAuthenticationError("Invalid Hager SAML handoff destination or fields")
+        return expected_url, {key: value for key, value in fields.items() if key != "url"}
+    return None
+
+
 def _normalize_record_table(payload: Any) -> list[dict[str, Any]]:
     """Normalize either a list of objects or a column-oriented object of arrays."""
     if isinstance(payload, list):
@@ -695,7 +754,7 @@ async def async_login_with_password(email: str, password: str) -> dict[str, Any]
                 if "This temporary URL has expired" in body:
                     raise HagerAuthenticationError("The temporary Hager login URL expired")
 
-                auto_post_form = _extract_auto_post_form(body)
+                auto_post_form = _extract_auto_post_form(body) or _extract_keycloak_saml_form(body)
                 if auto_post_form is not None:
                     form_action, form_fields = auto_post_form
                     form_url = urljoin(current_url, form_action)
