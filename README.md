@@ -12,7 +12,9 @@ Home Assistant custom integration to monitor and control a Hager `witty solar` c
 
 This project is focused on `witty solar` control and monitoring from Home Assistant.
 
-[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/hebrru)
+<a href="https://www.buymeacoffee.com/herbru01d" target="_blank" rel="noopener noreferrer">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Offrez-moi un café" width="217" height="60">
+</a>
 
 ## 0.2.20b2 - public telemetry beta
 
@@ -91,4 +93,6 @@ You can also use the badge at the top of this README to open the repository dire
 
 If this project helps you, you can support it here:
 
-[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/hebrru)
+<a href="https://www.buymeacoffee.com/herbru01d" target="_blank" rel="noopener noreferrer">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Offrez-moi un café" width="217" height="60">
+</a>
