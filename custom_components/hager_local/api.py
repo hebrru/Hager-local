@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import asyncio
@@ -931,6 +932,14 @@ class HagerEmcSnapshot:
 
     @property
     def grid_power(self) -> float | int | None:
+        root_power = self.root_grid_power
+        if root_power is not None:
+            return root_power
+        return _as_number((self.overview or {}).get("wallboxCurrentOverview", {}).get("NET"))
+
+    @property
+    def root_grid_power(self) -> float | int | None:
+        """Return the house's grid meter power, when present in live Flow data."""
         direct_power = _sum_numeric_values(
             self.live_status.get("POWER_ROOTLM_L1"),
             self.live_status.get("POWER_ROOTLM_L2"),
@@ -954,7 +963,7 @@ class HagerEmcSnapshot:
                 if root_power is not None:
                     return root_power
 
-        return _as_number((self.overview or {}).get("wallboxCurrentOverview", {}).get("NET"))
+        return None
 
     @property
     def home_power(self) -> float | int | None:
@@ -1156,6 +1165,7 @@ class HagerWallboxSnapshot:
     emc_device_link: dict[str, Any]
     evse: dict[str, Any]
     configuration: dict[str, Any] | None
+    configuration_received_at: datetime | None = None
 
     @property
     def installation_id(self) -> str:
@@ -1489,6 +1499,7 @@ class HagerApiClient:
                     for evse in evses
                 ]
             )
+            configuration_received_at = datetime.now(UTC)
 
             configurations: list[dict[str, Any] | None] = []
             for evse, configuration in zip(evses, raw_configurations, strict=True):
@@ -1539,12 +1550,17 @@ class HagerApiClient:
                     )
                 )
 
-            for evse, configuration in zip(evses, configurations, strict=True):
+            for evse, configuration, live in zip(
+                evses, configurations, raw_configurations, strict=True
+            ):
                 wallbox = HagerWallboxSnapshot(
                     installation=installation,
                     emc_device_link=emc,
                     evse=evse,
                     configuration=configuration if isinstance(configuration, dict) else None,
+                    configuration_received_at=(
+                        configuration_received_at if isinstance(live, dict) else None
+                    ),
                 )
                 self._remember_wallbox_charge_strategy(wallbox)
                 self._hydrate_wallbox_sun_mode_profile(wallbox)
@@ -1673,7 +1689,11 @@ class HagerApiClient:
         )
 
     async def async_set_max_charge_current(
-        self, wallbox: HagerWallboxSnapshot, value: float,
+        self,
+        wallbox: HagerWallboxSnapshot,
+        value: float,
+        *,
+        can_write: Callable[[int, dict[str, Any]], bool] | None = None,
     ) -> None:
         """Set only the operating current ceiling, with fresh bounds and readback."""
         cache_key = (wallbox.emc_hardware_id, wallbox.configuration_id)
@@ -1697,6 +1717,7 @@ class HagerApiClient:
         def observe_configuration(configuration: dict[str, Any]) -> None:
             self._wallbox_configuration_cache[cache_key] = dict(configuration)
             wallbox.configuration = dict(configuration)
+            wallbox.configuration_received_at = datetime.now(UTC)
 
         async with lock:
             try:
@@ -1705,6 +1726,7 @@ class HagerApiClient:
                     read_configuration=read_configuration,
                     write_limit=write_limit,
                     observe_configuration=observe_configuration,
+                    can_write=can_write,
                 )
             except CurrentControlError as err:
                 raise HagerApiError(str(err)) from err

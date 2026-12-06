@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,11 +15,14 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfElectricCurrent, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import (
     HagerEmcEntity,
+    HagerLoadBalancingEntity,
     HagerEmcEntityDescriptionMixin,
     HagerLocalEntity,
     HagerMeterEntity,
@@ -28,8 +32,11 @@ from .entity import (
     HagerWallboxEntityDescriptionMixin,
     async_add_wallbox_entities,
     first_parsed_datetime,
+    load_balancing_device_info,
     nested_get,
 )
+from .load_balancer import HagerLoadBalancer, flow_grid_reading
+from .load_balancing import FLOW_EXPORT_POSITIVE
 
 
 @dataclass(kw_only=True)
@@ -373,10 +380,15 @@ async def async_setup_entry(
     from .telemetry import telemetry_sensors
 
     coordinator = entry.runtime_data.coordinator
+    load_balancer = entry.runtime_data.load_balancer
     entry.async_on_unload(
         async_add_wallbox_entities(
             coordinator, async_add_entities,
-            lambda wallbox_key: telemetry_sensors(coordinator, wallbox_key),
+            lambda wallbox_key: [
+                *telemetry_sensors(coordinator, wallbox_key),
+                HagerLoadBalancingSensor(coordinator, wallbox_key, load_balancer),
+                HagerLoadBalancingTargetSensor(load_balancer, wallbox_key),
+            ],
         )
     )
     entry.async_on_unload(
@@ -394,8 +406,12 @@ async def async_setup_entry(
             coordinator,
             async_add_entities,
             lambda emc_key: [
-                HagerEmcSensorEntity(coordinator, emc_key, description)
-                for description in EMC_SENSOR_DESCRIPTIONS
+                *[
+                    HagerEmcSensorEntity(coordinator, emc_key, description)
+                    for description in EMC_SENSOR_DESCRIPTIONS
+                ],
+                HagerFlowGridSensor(coordinator, emc_key, export=False),
+                HagerFlowGridSensor(coordinator, emc_key, export=True),
             ],
         )
     )
@@ -448,6 +464,95 @@ class HagerEmcSensorEntity(HagerEmcEntity, SensorEntity):
     def native_value(self) -> Any:
         """Return the sensor value."""
         return self.entity_description.value_fn(self.emc)
+
+
+class HagerFlowGridSensor(HagerEmcEntity, SensorEntity):
+    """Whole-home grid import or export read from the Flow root meter."""
+
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator, emc_key: str, *, export: bool) -> None:
+        super().__init__(coordinator, emc_key)
+        self._export = export
+        self._attr_translation_key = "flow_grid_export" if export else "flow_grid_import"
+        self._attr_unique_id = f"{self.emc.device_id}_{self._attr_translation_key}"
+
+    @property
+    def native_value(self) -> float | None:
+        reading = flow_grid_reading(self.emc, datetime.now(UTC))
+        if reading is None:
+            return None
+        power, _ = reading
+        if self.coordinator.entry.options.get(FLOW_EXPORT_POSITIVE):
+            power = -power
+        return max(0, -power if self._export else power)
+
+
+class HagerLoadBalancingSensor(HagerLocalEntity, SensorEntity):
+    """Show the load balancer's measured inputs and current budget."""
+
+    _attr_translation_key = "load_balancing"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [
+        "off", "waiting", "monitoring", "active", "missing_grid", "unsupported_phases",
+        "below_minimum", "pending", "paused", "command_failed", "other_controller",
+    ]
+
+    def __init__(self, coordinator, wallbox_key: str, balancer: HagerLoadBalancer) -> None:
+        super().__init__(coordinator, wallbox_key)
+        self._balancer = balancer
+        self._attr_unique_id = f"{self.wallbox.device_id}_load_balancing"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return load_balancing_device_info(self._balancer, self.wallbox_key) or super().device_info
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, self._balancer.signal, self.async_write_ha_state)
+        )
+
+    @property
+    def native_value(self) -> str:
+        status = self._balancer.status
+        if status.wallbox_key is not None and status.wallbox_key != self.wallbox_key:
+            return "off"
+        return status.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        status = self._balancer.status
+        if status.wallbox_key != self.wallbox_key:
+            return {}
+        return {
+            "contract_kva": int(self._balancer.contract),
+            "reserve_va": self._balancer.reserve_va,
+            "grid_target_va": int(self._balancer.contract) * 1000 - self._balancer.reserve_va,
+            "grid_source": self._balancer.grid_source,
+            "target_a": status.target_a,
+            "reported_limit_a": status.current_a,
+            "grid_import": status.grid.import_power if status.grid else None,
+            "grid_import_unit": "VA" if status.grid and status.grid.apparent_import else "W",
+            "grid_export_w": status.grid.export_power if status.grid else None,
+        }
+
+
+class HagerLoadBalancingTargetSensor(HagerLoadBalancingEntity, SensorEntity):
+    """Expose the calculated current on the device page."""
+
+    _attr_translation_key = "load_balancing_target"
+    _attr_device_class = SensorDeviceClass.CURRENT
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+    _attr_suggested_display_precision = 0
+
+    @property
+    def native_value(self) -> int | None:
+        status = self._balancer.status
+        return status.target_a if status.wallbox_key == self.wallbox_key else None
 
 
 class HagerMeterSensorEntity(HagerMeterEntity, SensorEntity):

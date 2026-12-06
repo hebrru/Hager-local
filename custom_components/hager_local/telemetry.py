@@ -4,9 +4,10 @@ from __future__ import annotations
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent, UnitOfEnergy, UnitOfPower, UnitOfElectricPotential
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 
-from .entity import HagerLocalEntity
+from .entity import HagerLocalEntity, load_balancing_device_info
 from .telemetry_data import bounded_number, charge_summary, finite_number, flag, nested, profile_days, profile_summary
 
 # No additional endpoint and no setter exists in this module.
@@ -38,10 +39,20 @@ class HagerTelemetrySensor(HagerLocalEntity, SensorEntity):
         key, self.field, self.source, unit, device_class, state_class, self.minimum, self.maximum = specification
         self._attr_unique_id = f"{self.wallbox.device_id}_{key}"
         self._attr_translation_key = key
+        if key == "installer_upper_current":
+            self._attr_entity_category = None
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
         self._attr_state_class = state_class
         self._attr_entity_registry_enabled_default = enabled
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        if self._attr_translation_key == "installer_upper_current":
+            balancer = self.coordinator.entry.runtime_data.load_balancer
+            if device := load_balancing_device_info(balancer, self.wallbox_key):
+                return device
+        return super().device_info
 
     @property
     def native_value(self):

@@ -5,16 +5,20 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import HagerEmcSnapshot, HagerMeterSnapshot, HagerWallboxSnapshot
 from .const import DEFAULT_STATUS_STALE_MINUTES, DOMAIN, OPTION_STATUS_STALE_MINUTES
 from .coordinator import HagerDataUpdateCoordinator
+
+if TYPE_CHECKING:
+    from .load_balancer import HagerLoadBalancer
 
 
 def parse_hager_datetime(value: Any) -> datetime | None:
@@ -134,7 +138,7 @@ class HagerLocalEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):
             connections=(
                 {(CONNECTION_NETWORK_MAC, str(mac_address).lower())}
                 if mac_address
-                else None
+                else set()
             ),
             manufacturer="Hager",
             model=wallbox.device_reference or "Witty Solar",
@@ -203,6 +207,47 @@ class HagerLocalEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):
         return datetime.now(UTC) - received_at <= stale_after
 
 
+def load_balancing_device_info(
+    balancer: HagerLoadBalancer, wallbox_key: str
+) -> DeviceInfo | None:
+    """Describe the load balancing device for the selected wallbox."""
+    if not balancer.controls_wallbox(wallbox_key):
+        return None
+    entry = balancer.coordinator.entry
+    wallbox = balancer.coordinator.data.wallboxes[wallbox_key]
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"load_balancing_{entry.entry_id}")},
+        manufacturer="Hager Local",
+        model="Witty Solar",
+        translation_key="load_balancing",
+        via_device=(DOMAIN, wallbox.emc_hardware_id),
+    )
+
+
+class HagerLoadBalancingEntity(HagerLocalEntity):
+    """A wallbox entity updated by the load balancer."""
+
+    def __init__(self, balancer: HagerLoadBalancer, wallbox_key: str) -> None:
+        super().__init__(balancer.coordinator, wallbox_key)
+        self._balancer = balancer
+        self._attr_unique_id = f"{self.wallbox.device_id}_{self._attr_translation_key}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return load_balancing_device_info(self._balancer, self.wallbox_key) or super().device_info
+
+    @property
+    def available(self) -> bool:
+        """Allow changing the controls even while the selected wallbox is offline."""
+        return self._balancer.controls_wallbox(self.wallbox_key)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, self._balancer.signal, self.async_write_ha_state)
+        )
+
+
 class HagerEmcEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):
     """Base entity for a Hager Flow EMC."""
 
@@ -221,15 +266,7 @@ class HagerEmcEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):
     @property
     def device_info(self) -> DeviceInfo:
         """Return device registry information."""
-        emc = self.emc
-        return DeviceInfo(
-            identifiers={(DOMAIN, emc.device_id)},
-            manufacturer="Hager",
-            model=emc.product_name or "Flow EMC",
-            name=emc.display_name,
-            serial_number=emc.serial_number,
-            suggested_area=emc.installation_name,
-        )
+        return emc_device_info(self.emc)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -268,6 +305,18 @@ class HagerEmcEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):
         if recent is not None:
             return recent
         return _status_indicates_online(self.emc.device_status)
+
+
+def emc_device_info(emc: HagerEmcSnapshot) -> DeviceInfo:
+    """Describe the Flow controller that owns the wallbox and meter devices."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, emc.device_id)},
+        manufacturer="Hager",
+        model=emc.product_name or "Flow EMC",
+        name=emc.display_name,
+        serial_number=emc.serial_number,
+        suggested_area=emc.installation_name,
+    )
 
 
 class HagerMeterEntity(CoordinatorEntity[HagerDataUpdateCoordinator], Entity):

@@ -16,7 +16,8 @@ from .const import (
     CHARGING_MODE_SOLAR_MINIMUM,
     CHARGING_MODE_SOLAR_ONLY,
 )
-from .entity import HagerLocalEntity, async_add_wallbox_entities
+from .entity import HagerLoadBalancingEntity, HagerLocalEntity, async_add_wallbox_entities
+from .load_balancing import CONTRACT_KVA, CONTRACTS
 
 
 async def async_setup_entry(
@@ -26,13 +27,33 @@ async def async_setup_entry(
 ) -> None:
     """Set up Hager selects."""
     coordinator = entry.runtime_data.coordinator
+    balancer = entry.runtime_data.load_balancer
     entry.async_on_unload(
         async_add_wallbox_entities(
             coordinator,
             async_add_entities,
-            lambda wallbox_key: [HagerChargingStrategySelect(coordinator, wallbox_key)],
+            lambda wallbox_key: [
+                HagerGridContractSelect(balancer, wallbox_key),
+                HagerChargingStrategySelect(coordinator, wallbox_key),
+            ],
         )
     )
+
+
+class HagerGridContractSelect(HagerLoadBalancingEntity, SelectEntity):
+    """Set the household power contract used by load balancing."""
+
+    _attr_translation_key = "grid_contract"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = list(CONTRACTS)
+    _attr_icon = "mdi:transmission-tower"
+
+    @property
+    def current_option(self) -> str:
+        return self._balancer.contract
+
+    async def async_select_option(self, option: str) -> None:
+        self._balancer.async_set_control_option(CONTRACT_KVA, option)
 
 
 class HagerChargingStrategySelect(HagerLocalEntity, SelectEntity):

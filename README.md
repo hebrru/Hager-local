@@ -1,10 +1,10 @@
 # Hager Local
 
-<p align="left"><img src="https://raw.githubusercontent.com/hebrru/Hager-local/0.2.21/custom_components/hager_local/brand/icon@2x.png" alt="Icône indépendante Hager Local" width="96" height="96"></p>
+<p align="left"><img src="https://raw.githubusercontent.com/hebrru/Hager-local/0.2.22/custom_components/hager_local/brand/icon@2x.png" alt="Icône indépendante Hager Local" width="96" height="96"></p>
 
 > **Projet communautaire indépendant, non affilié au fabricant.** Cette icône est une création originale pour cette intégration, pas un logo officiel. Les noms des fabricants désignent uniquement les appareils compatibles.
 
-[Sources et variantes du logo](https://github.com/hebrru/Hager-local/tree/0.2.21/custom_components/hager_local/brand/) · [Publication finale 0.2.21](https://github.com/hebrru/Hager-local/releases/tag/0.2.21)
+[Sources et variantes du logo](https://github.com/hebrru/Hager-local/tree/0.2.22/custom_components/hager_local/brand/) · [Publication finale 0.2.22](https://github.com/hebrru/Hager-local/releases/tag/0.2.22)
 
 [![Open your Home Assistant instance and open this repository inside HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?category=Integration&owner=hebrru&repository=Hager-local)
 
@@ -18,11 +18,24 @@ This project is focused on `witty solar` control and monitoring from Home Assist
 
 [Offrez-moi un café](https://www.buymeacoffee.com/herbru01d)
 
-## 0.2.21 - final release
+## 0.2.22 - final release
 
-Fixes the support button and documentation displayed inside HACS. Both support
-buttons and GitHub's Sponsor link point to **herbru01d**. The existing myHager
-authentication fix from 0.2.20 is included; integration behaviour is unchanged.
+Adds an optional **Load balancing / Delestage** device for single-phase witty solar installations.
+
+- Disabled by default. Choose monitoring first, then automatic control if appropriate.
+- Configure 6, 9 or 12 kVA and a 300-2000 VA safety reserve (default 500 VA).
+- Select a whole-home grid meter in Home Assistant, or leave the sensor empty to use Hager Flow.
+- A signed net sensor can fall back to fresh Flow data when unavailable. Select the sign convention correctly.
+- VA is preferable for estimating Linky load, but an unsigned VA meter also counts export as load. W meters use an assumed power factor, not measured VA.
+- Reduce current on overload; increase by 2 A after 15 seconds of stable headroom, subject to fresh cloud confirmation and installer limits.
+- No direct control of batteries or PV; the grid meter reflects their contribution.
+- Optional independent charging switch and controller-inhibit entity. Without a verified charging switch, charging cannot be suspended below the minimum current.
+
+The release is on the stable HACS channel, but **automatic load balancing remains experimental**.
+Hager cloud latency, stale measurements, abrupt load changes and minimum charging current can still cause a breaker trip.
+Keep native electrical protections and Hager's built-in load management enabled.
+Validate in monitoring mode and then under supervision before relying on automatic control.
+No three-phase automatic control or guarantee against power cuts is provided.
 
 ## Telemetry included since 0.2.20
 
@@ -42,11 +55,11 @@ session history, WebSocket updates and direct Modbus control are **not included*
 The received profile may contain cached values and is not a live acknowledgement.
 
 This is a community integration, not an official Hager product. The current
-final release is `0.2.21`; hardware validation of the optional experimental
+final release is `0.2.22`; hardware validation of the optional experimental
 current command is still pending. Back up before installing and restart
 Home Assistant afterwards.
 
-[What is included, known limitations and sharing instructions](https://github.com/hebrru/Hager-local/blob/0.2.21/docs/TELEMETRY_BETA.md).
+[What is included, known limitations and sharing instructions](https://github.com/hebrru/Hager-local/blob/0.2.22/docs/TELEMETRY_BETA.md).
 
 ## Current control inherited from 0.2.20b1
 
@@ -63,7 +76,7 @@ A bounded, read-only Modbus diagnostic tool and offline tests are also included.
 Direct Modbus current writes remain disabled: no valid register response has
 yet been obtained from the investigated Witty Solar setup.
 
-See [current-control safeguards, Modbus findings and validation instructions](https://github.com/hebrru/Hager-local/blob/0.2.21/docs/CURRENT_CONTROL_AND_MODBUS.md).
+See [current-control safeguards, Modbus findings and validation instructions](https://github.com/hebrru/Hager-local/blob/0.2.22/docs/CURRENT_CONTROL_AND_MODBUS.md).
 
 ## What It Exposes
 

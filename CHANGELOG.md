@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.22 - 2026-12-06
+
+- Add optional single-phase grid-based load balancing and a separate device with status, calculated current, contract and automatic switch.
+- Default source Hager Flow; allow manual grid meter selection with fresh Flow fallback for a net sensor.
+- Configurable contract and reserve; respect live installer current limits, fresh measurements and confirmed cloud writes.
+- No battery-specific configuration or controls. Automatic operation is opt-in and experimental; hardware qualification remains pending.
+- Preserve the myHager login fix and existing charging controls. Restart Home Assistant after updating.
+
 ## 0.2.21 - 2026-11-03
 
 - Include the corrected Buy Me a Coffee destination (`herbru01d`) in the final

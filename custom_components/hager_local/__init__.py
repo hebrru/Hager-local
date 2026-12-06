@@ -6,13 +6,16 @@ from dataclasses import dataclass
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .api import HagerApiClient
-from .const import PLATFORMS
+from .const import DOMAIN, PLATFORMS
 from .coordinator import HagerDataUpdateCoordinator
+from .entity import emc_device_info
+from .load_balancer import HagerLoadBalancer
 
 LOGGER = logging.getLogger(__name__)
 UNSUPPORTED_ENTITY_SUFFIXES: tuple[str, ...] = ()
@@ -24,6 +27,7 @@ class HagerLocalRuntimeData:
 
     api: HagerApiClient
     coordinator: HagerDataUpdateCoordinator
+    load_balancer: HagerLoadBalancer
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -53,17 +57,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator.async_set_updated_data(cached_snapshot)
         hass.async_create_task(coordinator.async_refresh())
 
-    entry.runtime_data = HagerLocalRuntimeData(api=api, coordinator=coordinator)
+    load_balancer = HagerLoadBalancer(coordinator)
+    entry.runtime_data = HagerLocalRuntimeData(api, coordinator, load_balancer)
     _async_remove_unsupported_entities(hass, entry)
+    registry = dr.async_get(hass)
+    registered_emcs: set[str] = set()
+
+    @callback
+    def async_register_emcs() -> None:
+        # Child devices refer to Flow via via_device, so register it first.
+        for emc in coordinator.data.emcs.values():
+            if emc.device_id not in registered_emcs:
+                info = emc_device_info(emc)
+                registry.async_get_or_create(
+                    config_entry_id=entry.entry_id,
+                    **(info.as_dict() if hasattr(info, "as_dict") else info),
+                )
+                registered_emcs.add(emc.device_id)
+
+    async_register_emcs()
+    entry.async_on_unload(coordinator.async_add_listener(async_register_emcs))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_options))
+    load_balancer.async_start()
     return True
+
+
+async def _async_reload_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Keep the controller running for credential and wallbox control updates."""
+    runtime = entry.runtime_data
+    if runtime is not None and not runtime.load_balancer.async_apply_control_options(entry.options):
+        await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Hager Local config entry."""
+    load_balancer = entry.runtime_data.load_balancer
+    await load_balancer.async_stop()
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         entry.runtime_data = None
+    else:
+        load_balancer.async_start()
     return unload_ok
 
 
@@ -73,7 +108,7 @@ def _async_remove_unsupported_entities(hass: HomeAssistant, entry: ConfigEntry) 
     for entity_entry in list(registry.entities.values()):
         if entity_entry.config_entry_id != entry.entry_id:
             continue
-        if entity_entry.platform != "hager_local":
+        if entity_entry.platform != DOMAIN:
             continue
         unique_id = entity_entry.unique_id or ""
         if unique_id.endswith(UNSUPPORTED_ENTITY_SUFFIXES):

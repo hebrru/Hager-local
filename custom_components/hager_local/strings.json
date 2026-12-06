@@ -43,29 +43,152 @@
     "step": {
       "init": {
         "title": "Hager Local options",
+        "menu_options": {
+          "connection": "Connection and refresh",
+          "load_balancing": "Load balancing and grid"
+        }
+      },
+      "connection": {
+        "title": "Connection and refresh",
         "data": {
           "scan_interval": "Refresh interval in seconds",
           "status_stale_minutes": "Wallbox offline delay in minutes"
         }
+      },
+      "load_balancing": {
+        "title": "Wallbox load balancing",
+        "description": "Load balancing uses measured whole-home grid import only, with no battery control or SOC readings. Prefer a fast apparent-power meter (VA); otherwise Hager Flow is used. Automatic control is single-phase only. Keep native electrical load protection.",
+        "data": {
+          "load_mode": "Mode",
+          "contract_kva": "Contract power",
+          "load_wallbox": "Wallbox to control",
+          "grid_net": "Signed grid power",
+          "grid_import": "Grid import",
+          "grid_export": "Grid export",
+          "grid_export_positive": "Export is positive on the signed sensor",
+          "flow_export_positive": "Export is positive in Hager Flow",
+          "charge_switch": "Vehicle charging switch",
+          "control_inhibit": "Suspend load balancing while active",
+          "grid_reserve_va": "Safety headroom"
+        },
+        "data_description": {
+          "load_mode": "Monitor mode calculates a current without changing the wallbox.",
+          "load_wallbox": "Leave blank when the integration has one wallbox.",
+          "grid_net": "Whole-home power sensor in W, kW, VA or kVA. Use the import and export fields for separate sensors.",
+          "grid_import": "Grid import sensor in W, kW, VA or kVA. Prefer an instantaneous apparent power sensor when available.",
+          "grid_export": "Grid export sensor in W or kW. Unavailable export contributes no headroom.",
+          "grid_export_positive": "Enable if your signed grid sensor reports export as a positive value.",
+          "flow_export_positive": "Enable if the Hager Flow grid meter reports export as a positive value.",
+          "charge_switch": "Optional. Choose the actual charging switch for the plugged-in vehicle. It pauses below the wallbox minimum and resumes when headroom returns.",
+          "control_inhibit": "Choose the switch or automation that already sets the wallbox current.",
+          "grid_reserve_va": "Headroom below contracted power, default 500 VA. Increase it for slower meters or cloud commands."
+        }
       }
+    },
+    "error": {
+      "mixed_grid_sources": "Select either signed power or separate import and export sensors.",
+      "duplicate_grid_source": "Choose different sensors for import and export.",
+      "not_charge_switch": "Choose the vehicle's actual charging switch."
+    }
+  },
+  "selector": {
+    "load_mode": {
+      "options": {
+        "off": "Disabled",
+        "monitor": "Monitor",
+        "automatic": "Automatic"
+      }
+    }
+  },
+  "device": {
+    "load_balancing": {
+      "name": "Load balancing"
     }
   },
   "entity": {
     "sensor": {
-      "installer_upper_current": {"name": "Installer upper current limit"},
-      "installer_lower_current": {"name": "Installer lower current limit"},
-      "solar_ratio_configured": {"name": "Configured solar ratio"},
-      "fallback_current_configured": {"name": "Configured fallback current"},
-      "reference_voltage": {"name": "Reference voltage (diagnostic)"},
-      "key_position_code": {"name": "Key position code"},
-      "phase_l1_power": {"name": "Phase L1 power"},
-      "phase_l2_power": {"name": "Phase L2 power"},
-      "phase_l3_power": {"name": "Phase L3 power"},
-      "phase_l1_energy": {"name": "Phase L1 energy"},
-      "phase_l2_energy": {"name": "Phase L2 energy"},
-      "phase_l3_energy": {"name": "Phase L3 energy"},
-      "charge_summary": {"name": "Charging summary", "state": {"offline": "Offline", "fault": "Fault reported", "charging": "Charging", "connected_waiting": "Connected, not charging", "disconnected": "Vehicle disconnected", "unknown": "Unknown"}},
-      "profile_received": {"name": "Received or cached charging profile", "state": {"inactive": "Inactive", "solar_only": "Solar only", "minimum": "Minimum energy", "delayed": "Delayed", "unknown": "Unknown"}},
+      "flow_grid_import": {
+        "name": "Flow grid import"
+      },
+      "flow_grid_export": {
+        "name": "Flow grid export"
+      },
+      "load_balancing": {
+        "name": "Load balancing status",
+        "state": {
+          "off": "Disabled",
+          "waiting": "Waiting for wallbox",
+          "monitoring": "Monitoring",
+          "active": "Automatic",
+          "missing_grid": "Grid reading unavailable",
+          "unsupported_phases": "Single phase required",
+          "below_minimum": "Below minimum current",
+          "pending": "Awaiting confirmation",
+          "paused": "Charging paused",
+          "command_failed": "Command unconfirmed",
+          "other_controller": "Another current controller is active"
+        }
+      },
+      "load_balancing_target": {
+        "name": "Calculated load balancing current"
+      },
+      "installer_upper_current": {
+        "name": "Installer upper current limit"
+      },
+      "installer_lower_current": {
+        "name": "Installer lower current limit"
+      },
+      "solar_ratio_configured": {
+        "name": "Configured solar ratio"
+      },
+      "fallback_current_configured": {
+        "name": "Configured fallback current"
+      },
+      "reference_voltage": {
+        "name": "Reference voltage (diagnostic)"
+      },
+      "key_position_code": {
+        "name": "Key position code"
+      },
+      "phase_l1_power": {
+        "name": "Phase L1 power"
+      },
+      "phase_l2_power": {
+        "name": "Phase L2 power"
+      },
+      "phase_l3_power": {
+        "name": "Phase L3 power"
+      },
+      "phase_l1_energy": {
+        "name": "Phase L1 energy"
+      },
+      "phase_l2_energy": {
+        "name": "Phase L2 energy"
+      },
+      "phase_l3_energy": {
+        "name": "Phase L3 energy"
+      },
+      "charge_summary": {
+        "name": "Charging summary",
+        "state": {
+          "offline": "Offline",
+          "fault": "Fault reported",
+          "charging": "Charging",
+          "connected_waiting": "Connected, not charging",
+          "disconnected": "Vehicle disconnected",
+          "unknown": "Unknown"
+        }
+      },
+      "profile_received": {
+        "name": "Received or cached charging profile",
+        "state": {
+          "inactive": "Inactive",
+          "solar_only": "Solar only",
+          "minimum": "Minimum energy",
+          "delayed": "Delayed",
+          "unknown": "Unknown"
+        }
+      },
       "charging_mode": {
         "name": "Charging mode"
       },
@@ -149,14 +272,30 @@
       }
     },
     "binary_sensor": {
-      "device_connection_reported": {"name": "Device connection reported"},
-      "device_working_reported": {"name": "Device working reported"},
-      "current_limit_pending": {"name": "Current limit awaiting confirmation"},
-      "rfid_reader_reported": {"name": "RFID reader reported"},
-      "authentication_required_reported": {"name": "Authentication required reported"},
-      "automatic_phase_switch_reported": {"name": "Automatic phase switching reported"},
-      "physical_cable_lock_reported": {"name": "Physical cable lock reported"},
-      "charge_cancelled_reported": {"name": "Charging cancelled reported"},
+      "device_connection_reported": {
+        "name": "Device connection reported"
+      },
+      "device_working_reported": {
+        "name": "Device working reported"
+      },
+      "current_limit_pending": {
+        "name": "Current limit awaiting confirmation"
+      },
+      "rfid_reader_reported": {
+        "name": "RFID reader reported"
+      },
+      "authentication_required_reported": {
+        "name": "Authentication required reported"
+      },
+      "automatic_phase_switch_reported": {
+        "name": "Automatic phase switching reported"
+      },
+      "physical_cable_lock_reported": {
+        "name": "Physical cable lock reported"
+      },
+      "charge_cancelled_reported": {
+        "name": "Charging cancelled reported"
+      },
       "online": {
         "name": "Online"
       },
@@ -177,6 +316,14 @@
       }
     },
     "select": {
+      "grid_contract": {
+        "name": "Grid subscription power",
+        "state": {
+          "6": "6 kVA",
+          "9": "9 kVA",
+          "12": "12 kVA"
+        }
+      },
       "charging_strategy": {
         "name": "Charging mode"
       }
@@ -198,6 +345,9 @@
       }
     },
     "switch": {
+      "automatic_load_balancing": {
+        "name": "Automatic load balancing"
+      },
       "boost": {
         "name": "Boost"
       },

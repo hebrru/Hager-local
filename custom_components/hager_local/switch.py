@@ -11,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import HagerApiError
 from .const import CHARGING_MODE_BOOST
-from .entity import HagerLocalEntity, async_add_wallbox_entities
+from .entity import HagerLoadBalancingEntity, HagerLocalEntity, async_add_wallbox_entities
+from .load_balancing import LOAD_MODE
 
 
 async def async_setup_entry(
@@ -21,17 +22,37 @@ async def async_setup_entry(
 ) -> None:
     """Set up Hager switches."""
     coordinator = entry.runtime_data.coordinator
+    balancer = entry.runtime_data.load_balancer
     entry.async_on_unload(
         async_add_wallbox_entities(
             coordinator,
             async_add_entities,
             lambda wallbox_key: [
+                HagerLoadBalancingSwitch(balancer, wallbox_key),
                 HagerBoostSwitch(coordinator, wallbox_key),
                 HagerLockCableSwitch(coordinator, wallbox_key),
                 HagerFallbackChargeSwitch(coordinator, wallbox_key),
             ],
         )
     )
+
+
+class HagerLoadBalancingSwitch(HagerLoadBalancingEntity, SwitchEntity):
+    """Toggle automatic wallbox load balancing from the device controls."""
+
+    _attr_translation_key = "automatic_load_balancing"
+    _attr_icon = "mdi:flash-auto"
+
+    @property
+    def is_on(self) -> bool:
+        return self._balancer.mode == "automatic"
+
+    async def async_turn_on(self, **kwargs) -> None:
+        self._balancer.async_set_control_option(LOAD_MODE, "automatic")
+
+    async def async_turn_off(self, **kwargs) -> None:
+        if self.is_on:
+            self._balancer.async_set_control_option(LOAD_MODE, "monitor")
 
 
 class HagerBoostSwitch(HagerLocalEntity, SwitchEntity):

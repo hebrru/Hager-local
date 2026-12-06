@@ -7,9 +7,14 @@ import logging
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 
 from .api import (
     HagerApiConnectionError,
@@ -28,6 +33,22 @@ from .const import (
     DOMAIN,
     OPTION_SCAN_INTERVAL,
     OPTION_STATUS_STALE_MINUTES,
+)
+from .load_balancing import (
+    CHARGE_SWITCH,
+    CONTRACT_KVA,
+    CONTRACTS,
+    CONTROL_INHIBIT,
+    DEFAULT_CONTRACT,
+    FLOW_EXPORT_POSITIVE,
+    GRID_EXPORT,
+    GRID_EXPORT_POSITIVE,
+    GRID_IMPORT,
+    GRID_NET,
+    GRID_RESERVE_VA,
+    RESERVE_VA,
+    LOAD_MODE,
+    LOAD_WALLBOX,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -283,12 +304,23 @@ class HagerLocalOptionsFlowHandler(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Choose the settings to edit."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["load_balancing", "connection"],
+        )
+
+    async def async_step_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Manage polling and online-status options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            return self.async_create_entry(
+                title="", data={**self._config_entry.options, **user_input}
+            )
 
         return self.async_show_form(
-            step_id="init",
+            step_id="connection",
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -308,3 +340,80 @@ class HagerLocalOptionsFlowHandler(OptionsFlow):
                 }
             ),
         )
+
+    async def async_step_load_balancing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select the contract and the meter channels."""
+        fields = {
+            vol.Required(LOAD_MODE, default="off"): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=["off", "monitor", "automatic"], translation_key=LOAD_MODE
+                )
+            ),
+            vol.Required(CONTRACT_KVA, default=DEFAULT_CONTRACT): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[{"value": value, "label": f"{value} kVA"} for value in CONTRACTS]
+                )
+            ),
+            vol.Required(GRID_RESERVE_VA, default=RESERVE_VA): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=300, max=2000, step=50, mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="VA",
+                )
+            ),
+            vol.Optional(GRID_NET): _entity_selector("sensor"),
+            vol.Optional(GRID_IMPORT): _entity_selector("sensor"),
+            vol.Optional(GRID_EXPORT): _entity_selector("sensor"),
+            vol.Required(GRID_EXPORT_POSITIVE, default=False): selector.BooleanSelector(),
+            vol.Required(FLOW_EXPORT_POSITIVE, default=False): selector.BooleanSelector(),
+            vol.Optional(CHARGE_SWITCH): _entity_selector("switch"),
+            vol.Optional(CONTROL_INHIBIT): _entity_selector(["switch", "automation"]),
+        }
+        runtime = getattr(self._config_entry, "runtime_data", None)
+        wallboxes = runtime.coordinator.data.wallboxes if runtime is not None else {}
+        if wallboxes:
+            fields[vol.Optional(LOAD_WALLBOX)] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        {"value": key, "label": wallbox.display_name}
+                        for key, wallbox in wallboxes.items()
+                    ]
+                )
+            )
+
+        schema = vol.Schema(fields)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            import_id, export_id = user_input.get(GRID_IMPORT), user_input.get(GRID_EXPORT)
+            if user_input.get(GRID_NET) and (import_id or export_id):
+                errors[GRID_NET] = "mixed_grid_sources"
+            if import_id and import_id == export_id:
+                errors[GRID_EXPORT] = "duplicate_grid_source"
+            if switch_id := user_input.get(CHARGE_SWITCH):
+                switch = er.async_get(self.hass).async_get(switch_id)
+                if switch is not None and switch.platform == DOMAIN:
+                    errors[CHARGE_SWITCH] = "not_charge_switch"
+            if not errors:
+                return self._save_options(schema, user_input)
+        return self.async_show_form(
+            step_id="load_balancing",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, dict(self._config_entry.options) if user_input is None else user_input
+            ),
+            errors=errors,
+        )
+
+    def _save_options(
+        self, schema: vol.Schema, user_input: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Preserve settings outside this form and allow clearing optional fields."""
+        editable = {field.schema for field in schema.schema}
+        options = {
+            key: value for key, value in self._config_entry.options.items() if key not in editable and not key.startswith("battery_")
+        }
+        return self.async_create_entry(title="", data={**options, **user_input})
+
+
+def _entity_selector(domain: str | list[str], *, multiple: bool = False) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain, multiple=multiple))

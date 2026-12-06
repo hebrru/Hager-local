@@ -105,6 +105,7 @@ async def async_set_confirmed_current(
     read_configuration: Callable[[], Awaitable[dict[str, Any] | None]],
     write_limit: Callable[[int], Awaitable[None]],
     observe_configuration: Callable[[dict[str, Any]], None],
+    can_write: Callable[[int, dict[str, Any]], bool] | None = None,
     confirmation_attempts: int = 5,
     confirmation_interval: float = 2.0,
     timeout: float = 40.0,
@@ -137,6 +138,8 @@ async def async_set_confirmed_current(
                 raise CurrentControlError("A Hager current update is already pending; wait and refresh")
             if configured_current(before) == target:
                 return before  # No duplicate PUT, and no implicit start or boost.
+            if can_write is not None and not can_write(target, before):
+                return before  # The controller will recompute its target.
 
             write_attempted = True
             await write_limit(target)

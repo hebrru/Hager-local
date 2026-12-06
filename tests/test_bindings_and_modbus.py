@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 from copy import deepcopy
+from datetime import datetime, UTC
 import asyncio
 import importlib.util
 import json
@@ -45,7 +46,7 @@ async def fast_confirmation(value, **kwargs):
 class ApiBindingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         cls = load_class(ROOT / "custom_components/hager_local/api.py", "HagerApiClient", {
-            "asyncio": asyncio, "async_get_clientsession": lambda hass: object(),
+            "asyncio": asyncio, "datetime": datetime, "UTC": UTC, "async_get_clientsession": lambda hass: object(),
             "HagerApiError": ApiError, "CurrentControlError": cc.CurrentControlError,
             "async_set_confirmed_current": fast_confirmation,
             "E3DC_AUTH_BASE_URL": "https://example.invalid",
@@ -230,7 +231,7 @@ class MetadataTests(unittest.TestCase):
     def test_manifest_is_cloud_and_stable_release(self):
         data = json.loads((ROOT / "custom_components/hager_local/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(data["iot_class"], "cloud_polling")
-        self.assertEqual(data["version"], "0.2.21")
+        self.assertEqual(data["version"], "0.2.22")
 
 
 if __name__ == "__main__":
